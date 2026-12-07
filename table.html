@@ -12,7 +12,8 @@
   <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
     <div class="container-fluid">
       <a class="navbar-brand" href="#">学生信息页面</a>
-      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
+        aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
         <span class="navbar-toggler-icon"></span>
       </button>
       <div class="collapse navbar-collapse" id="navbarNav">
@@ -74,7 +75,8 @@
           </div>
           <div class="mb-3">
             <label for="studentId" class="form-label">学号</label>
-            <input type="text" class="form-control" id="studentId" maxlength="50" inputmode="numeric" placeholder="请输入学号">
+            <input type="text" class="form-control" id="studentId" maxlength="50" inputmode="numeric"
+              placeholder="请输入学号">
           </div>
           <div class="mb-3">
             <label for="studentClass" class="form-label">班级</label>
@@ -91,6 +93,9 @@
 
   <script src="js/bootstrap.bundle.min.js"></script>
   <script>
+    // 定义后端接口的公共前缀（使用你的 cpolar 公网地址）
+    const API_BASE = 'https://29c4d1d0.r3.cpolar.top';
+
     // 简单的 XSS 防护：转义 HTML 特殊字符
     function escapeHtml(text) {
       const div = document.createElement('div');
@@ -120,7 +125,7 @@
     document.getElementById('queryStudents').addEventListener('click', async function () {
       this.disabled = true;
       try {
-        const response = await fetch('/api/students');
+        const response = await fetch(`${API_BASE}/api/students`);
         const result = await response.json();
         if (!response.ok || result.code !== 200) {
           alert(result.msg || '查询失败！');
@@ -147,7 +152,7 @@
         const row = button.closest('tr');
         button.disabled = true;
         try {
-          const response = await fetch('/api/students/' + encodeURIComponent(row.dataset.id), {
+          const response = await fetch(`${API_BASE}/api/students/` + encodeURIComponent(row.dataset.id), {
             method: 'DELETE'
           });
           const result = await response.json();
@@ -189,7 +194,7 @@
       this.disabled = true;
       try {
         // 先写入数据库，成功后再显示到表格。
-        const response = await fetch('/api/students', {
+        const response = await fetch(`${API_BASE}/api/students`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name, id, cls })
