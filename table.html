@@ -34,9 +34,12 @@
   <div class="container mt-4">
     <div class="d-flex justify-content-between align-items-center mb-3">
       <h2>学生信息表</h2>
-      <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addStudentModal">
-        + 增加学生
-      </button>
+      <div class="d-flex gap-2">
+        <button class="btn btn-primary" id="queryStudents">查询所有学生</button>
+        <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addStudentModal">
+          + 增加学生
+        </button>
+      </div>
     </div>
 
     <table class="table table-bordered table-striped">
@@ -49,13 +52,8 @@
         </tr>
       </thead>
       <tbody id="studentTableBody">
-        <tr>
-          <td>黄浩泽</td>
-          <td>109092024010</td>
-          <td>地信24</td>
-          <td class="text-center">
-            <button class="btn btn-sm btn-danger delete-btn">删除</button>
-          </td>
+        <tr id="emptyRow">
+          <td colspan="4" class="text-center text-muted">点击查询所有学生获取数据</td>
         </tr>
       </tbody>
     </table>
@@ -72,15 +70,15 @@
         <div class="modal-body">
           <div class="mb-3">
             <label for="studentName" class="form-label">姓名</label>
-            <input type="text" class="form-control" id="studentName" placeholder="请输入姓名">
+            <input type="text" class="form-control" id="studentName" maxlength="10" placeholder="请输入姓名">
           </div>
           <div class="mb-3">
             <label for="studentId" class="form-label">学号</label>
-            <input type="text" class="form-control" id="studentId" placeholder="请输入学号">
+            <input type="text" class="form-control" id="studentId" maxlength="50" inputmode="numeric" placeholder="请输入学号">
           </div>
           <div class="mb-3">
             <label for="studentClass" class="form-label">班级</label>
-            <input type="text" class="form-control" id="studentClass" placeholder="请输入班级">
+            <input type="text" class="form-control" id="studentClass" maxlength="10" placeholder="请输入班级">
           </div>
         </div>
         <div class="modal-footer">
@@ -96,22 +94,81 @@
     // 简单的 XSS 防护：转义 HTML 特殊字符
     function escapeHtml(text) {
       const div = document.createElement('div');
-      div.textContent = text;
+      div.textContent = text == null ? '' : text;
       return div.innerHTML;
     }
 
-    // 删除功能：为表格中已有的删除按钮绑定事件
-    document.getElementById('studentTableBody').addEventListener('click', function (e) {
+    // 把一个学生显示到表格中。
+    function addStudentRow(student) {
+      const tbody = document.getElementById('studentTableBody');
+      const emptyRow = document.getElementById('emptyRow');
+      if (emptyRow) emptyRow.remove();
+      const newRow = document.createElement('tr');
+      newRow.dataset.id = student.id;
+      newRow.innerHTML = `
+        <td>${escapeHtml(student.name)}</td>
+        <td>${escapeHtml(student.id)}</td>
+        <td>${escapeHtml(student.cls)}</td>
+        <td class="text-center">
+          <button class="btn btn-sm btn-danger delete-btn">删除</button>
+        </td>
+      `;
+      tbody.appendChild(newRow);
+    }
+
+    // 查询所有学生，用数据库的数据更新表格。
+    document.getElementById('queryStudents').addEventListener('click', async function () {
+      this.disabled = true;
+      try {
+        const response = await fetch('/api/students');
+        const result = await response.json();
+        if (!response.ok || result.code !== 200) {
+          alert(result.msg || '查询失败！');
+          return;
+        }
+        const tbody = document.getElementById('studentTableBody');
+        tbody.innerHTML = '';
+        result.data.forEach(addStudentRow);
+        if (result.data.length === 0) {
+          tbody.innerHTML = '<tr id="emptyRow"><td colspan="4" class="text-center text-muted">暂无学生信息</td></tr>';
+        }
+      } catch (err) {
+        alert('查询失败，请检查服务器连接！');
+      } finally {
+        this.disabled = false;
+      }
+    });
+
+    // 删除功能：数据库删除成功后，再移除页面上的行。
+    document.getElementById('studentTableBody').addEventListener('click', async function (e) {
       if (e.target.classList.contains('delete-btn')) {
-        if (confirm('确定要删除这位学生吗？')) {
-          const row = e.target.closest('tr');
+        if (e.target.disabled || !confirm('确定要删除这位学生吗？数据库中的记录也会删除。')) return;
+        const button = e.target;
+        const row = button.closest('tr');
+        button.disabled = true;
+        try {
+          const response = await fetch('/api/students/' + encodeURIComponent(row.dataset.id), {
+            method: 'DELETE'
+          });
+          const result = await response.json();
+          if (!response.ok || result.code !== 200) {
+            alert(result.msg || '删除失败！');
+            return;
+          }
           row.remove();
+          if (this.children.length === 0) {
+            this.innerHTML = '<tr id="emptyRow"><td colspan="4" class="text-center text-muted">暂无学生信息</td></tr>';
+          }
+        } catch (err) {
+          alert('删除失败，请检查服务器连接！');
+        } finally {
+          button.disabled = false;
         }
       }
     });
 
     // 增加功能：点击确认添加按钮时执行
-    document.getElementById('confirmAdd').addEventListener('click', function () {
+    document.getElementById('confirmAdd').addEventListener('click', async function () {
       const nameInput = document.getElementById('studentName');
       const idInput = document.getElementById('studentId');
       const classInput = document.getElementById('studentClass');
@@ -124,40 +181,38 @@
         return;
       }
 
-      const tbody = document.getElementById('studentTableBody');
-      const newRow = document.createElement('tr');
-
-      newRow.innerHTML = `
-        <td>${escapeHtml(name)}</td>
-        <td>${escapeHtml(id)}</td>
-        <td>${escapeHtml(cls)}</td>
-        <td class="text-center">
-          <button class="btn btn-sm btn-danger delete-btn">删除</button>
-        </td>
-      `;
-
-      tbody.appendChild(newRow);
-
-      // 清空输入框
-      nameInput.value = '';
-      idInput.value = '';
-      classInput.value = '';
-
-      // 关闭模态框（兼容处理）
-      const modalEl = document.getElementById('addStudentModal');
-      try {
-        if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
-          const modal = bootstrap.Modal.getInstance(modalEl);
-          if (modal) {
-            modal.hide();
-          }
-        }
-      } catch (e) {
-        // 如果 Bootstrap 方法不可用，尝试通过 DOM 关闭
-        console.warn('Bootstrap modal hide failed:', e);
+      if (!/^\d+$/.test(id)) {
+        alert('学号只能填写数字！');
+        return;
       }
 
-      alert('添加成功！');
+      this.disabled = true;
+      try {
+        // 先写入数据库，成功后再显示到表格。
+        const response = await fetch('/api/students', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, id, cls })
+        });
+        const result = await response.json();
+        if (!response.ok || result.code !== 200) {
+          alert(result.msg || '添加失败！');
+          return;
+        }
+        addStudentRow(result.data);
+
+        // 清空输入框并关闭弹窗。
+        nameInput.value = '';
+        idInput.value = '';
+        classInput.value = '';
+        const modalEl = document.getElementById('addStudentModal');
+        bootstrap.Modal.getInstance(modalEl).hide();
+        alert('添加成功！');
+      } catch (err) {
+        alert('添加失败，请检查服务器连接！');
+      } finally {
+        this.disabled = false;
+      }
     });
   </script>
 </body>
